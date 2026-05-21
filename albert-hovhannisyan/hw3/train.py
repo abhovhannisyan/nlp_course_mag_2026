@@ -4,6 +4,7 @@ from sklearn.metrics import accuracy_score, f1_score
 from transformers import (
     BertForSequenceClassification,
     BertTokenizer,
+    DataCollatorWithPadding,
     Trainer,
     TrainingArguments,
 )
@@ -21,13 +22,13 @@ def main():
 
     def tokenize(batch):
         return tokenizer(
-            batch["sentence"], padding=True, truncation=True, max_length=128
+            batch["sentence"], truncation=True, max_length=128
         )
 
     tokenized_dataset = dataset.map(tokenize, batched=True)
-    tokenized_dataset.set_format(
-        "torch", columns=["input_ids", "attention_mask", "label"]
-    )
+    tokenized_dataset = tokenized_dataset.remove_columns(["sentence", "idx"])
+
+    data_collator = DataCollatorWithPadding(tokenizer=tokenizer)
 
     def compute_metrics(eval_pred):
         logits, labels = eval_pred
@@ -42,7 +43,7 @@ def main():
         num_train_epochs=3,
         per_device_train_batch_size=16,
         per_device_eval_batch_size=32,
-        evaluation_strategy="epoch",
+        eval_strategy="epoch",
         save_strategy="epoch",
         load_best_model_at_end=True,
         logging_dir="./logs",
@@ -57,6 +58,7 @@ def main():
         args=training_args,
         train_dataset=tokenized_dataset["train"],
         eval_dataset=tokenized_dataset["validation"],
+        data_collator=data_collator,
         compute_metrics=compute_metrics,
     )
 
